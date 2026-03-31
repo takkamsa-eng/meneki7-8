@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>免疫学 一問一答演習ツール</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f0f4f8; display: flex; justify-content: center; padding: 20px; }
+        .card { background: white; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 500px; padding: 25px; text-align: center; }
+        .info { font-size: 0.9rem; color: #666; margin-bottom: 10px; }
+        .question { font-size: 1.2rem; font-weight: bold; min-height: 80px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; color: #333; }
+        .answer { font-size: 1.3rem; color: #e63946; font-weight: bold; min-height: 50px; margin-bottom: 20px; display: none; padding: 10px; border: 2px dashed #e63946; border-radius: 10px; }
+        button { width: 100%; padding: 15px; font-size: 1rem; border: none; border-radius: 8px; cursor: pointer; transition: 0.2s; margin-bottom: 10px; }
+        .btn-show { background-color: #457b9d; color: white; }
+        .btn-next { background-color: #1d3557; color: white; }
+        button:active { transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="info" id="counter">第7回・第8回講義資料より</div>
+    <div class="question" id="q-text">「次へ」を押して開始してください</div>
+    <div class="answer" id="a-text"></div>
+    
+    <button class="btn-show" id="btn-show" onclick="showAnswer()">答えを表示</button>
+    <button class="btn-next" onclick="nextQuestion()">次の問題へ（ランダム）</button>
+</div>
+
+<script>
+    const quizData = [
+        {q: "自己に対する免疫応答を何というか？", a: "自己免疫 (autoimmunity) [cite: 22]"},
+        {q: "抗原暴露により抗原特異的リンパ球が不活化・死滅し、不応答になることを何というか？", a: "寛容 (tolerance) [cite: 23]"},
+        {q: "自己抗原に対する免疫寛容を何というか？", a: "自己寛容 (self-tolerance) [cite: 24]"},
+        {q: "胸腺や骨髄で行われる免疫寛容を何というか？", a: "中枢性免疫寛容 [cite: 26, 48]"},
+        {q: "末梢組織で行われる成熟リンパ球への免疫寛容を何というか？", a: "末梢性免疫寛容 [cite: 37, 49]"},
+        {q: "B細胞が骨髄で受容体を作り直す仕組みを何というか？", a: "受容体編集 [cite: 34, 47, 275]"},
+        {q: "共刺激がない状態で自己抗原を認識し、不応答になった状態を何というか？", a: "アナジー (anergy) [cite: 41, 55, 71]"},
+        {q: "「自己破壊の忌避」という概念を唱えた学者は誰か？", a: "エールリヒ [cite: 44]"},
+        {q: "クローン選択説の中で免疫寛容を唱えた学者は誰か？", a: "バーネット [cite: 45]"},
+        {q: "末梢で自己応答性細胞の機能を抑制するT細胞を何というか？", a: "制御性T細胞 (Treg) [cite: 49, 182]"},
+        {q: "細胞が一定期間刺激を受けないことで死ぬプロセスを何というか？", a: "アポトーシス [cite: 33, 40, 55]"},
+        {q: "T細胞のアナジーに関与するユビキチンリガーゼは何か？", a: "Cbl-b [cite: 85]"},
+        {q: "アナジーにおいてCbl-bは何を標的に分解するか？", a: "TCR複合体のシグナル伝達分子 [cite: 86, 87]"},
+        {q: "免疫寛容で重要な代表的な抑制性受容体を2つ挙げよ。", a: "CTLA-4、PD-1 [cite: 82, 98]"},
+        {q: "CTLA-4の正式名称は何か？", a: "細胞傷害性T細胞抗原4型 [cite: 100]"},
+        {q: "CTLA-4が結合する相手（リガンド）は何か？", a: "B7分子 (CD80, CD86) [cite: 102]"},
+        {q: "CTLA-4とCD28では、どちらがB7への親和性が高いか？", a: "CTLA-4 (10〜20倍高い) [cite: 103]"},
+        {q: "CTLA-4がB7を細胞内に取り込むプロセスを何というか？", a: "エンドサイトーシス [cite: 119]"},
+        {q: "CTLA-4の欠損や変異に関連する疾患は何か？", a: "1型糖尿病、グレイブス病など [cite: 125]"},
+        {q: "免疫応答を阻害する「検問」のような仕組みを何というか？", a: "チェックポイント [cite: 126, 280]"},
+        {q: "PD-1の正式名称は何か？", a: "programmed cell death-1 [cite: 148]"},
+        {q: "PD-1が認識するリガンドを2つ挙げよ。", a: "PD-L1、PD-L2 [cite: 149]"},
+        {q: "PD-1の細胞内領域に会合し、信号を抑制する酵素は何か？", a: "脱リン酸化酵素 (SHP2) [cite: 151, 173]"},
+        {q: "PD-1とCTLA-4のうち、末梢組織のCD8陽性T細胞の終息に重要なのはどちらか？", a: "PD-1 [cite: 180]"},
+        {q: "制御性T細胞 (Treg) が特異的に発現している転写因子は何か？", a: "FoxP3 [cite: 183]"},
+        {q: "FoxP3遺伝子の変異によって引き起こされる自己免疫疾患は何か？", a: "IPEX症候群 [cite: 184]"},
+        {q: "胸腺由来のTregを何というか？", a: "ナチュラルTreg (nTreg / tTreg) [cite: 201, 205]"},
+        {q: "末梢でナイーブT細胞から分化するTregを何というか？", a: "誘導性Treg (iTreg / pTreg) [cite: 202, 203, 205]"},
+        {q: "Tregの生存と機能に必須なサイトカインは何か？", a: "IL-2 [cite: 183, 205, 209]"},
+        {q: "Tregが産生する主な免疫抑制性サイトカインを2つ挙げよ。", a: "TGF-β、IL-10 [cite: 223]"},
+        {q: "TGF-βが主に抑制する細胞は何か？", a: "T細胞、マクロファージ、好中球など [cite: 230, 231, 232]"},
+        {q: "IL-10が主に機能を抑制する細胞を2つ挙げよ。", a: "樹状細胞、マクロファージ [cite: 237, 241, 242]"},
+        {q: "消化管の炎症コントロールに大きな役割を持つサイトカインは何か？", a: "IL-10 [cite: 240]"},
+        {q: "胎児に対する拒絶反応を阻害している仕組みを何というか？", a: "生殖免疫 [cite: 249]"},
+        {q: "B細胞の中枢性免疫寛容が起こる場所はどこか？", a: "骨髄 [cite: 253, 275]"},
+        {q: "一旦誘導された免疫応答を終息させる仕組みを何というか？", a: "免疫応答のチェックポイント [cite: 280, 281]"},
+        {q: "免疫応答の終息と免疫寛容の違いは何か？", a: "終息は応答を終わらせる、寛容は応答を起こさせない [cite: 282]"},
+        {q: "皮膚や粘膜上皮は、自然免疫の何バリアーに分類されるか？", a: "物理的バリアー [cite: 286]"},
+        {q: "自然免疫において、異物を認識する受容体を何というか？", a: "パターン認識受容体 [cite: 286]"},
+        {q: "獲得免疫において、異物を認識する構成要素（体液中）は何か？", a: "抗体 [cite: 286]"},
+        {q: "MHCの正式名称は何か？", a: "主要組織適合遺伝子複合体 [cite: 295, 322]"},
+        {q: "MHCの発見につながった実験動物は何か？", a: "マウス (ハツカネズミ) [cite: 315, 316]"},
+        {q: "親子兄弟が全く同じ遺伝子を持つマウスの系統を何というか？", a: "純系 (近交系) [cite: 317]"},
+        {q: "MHCを発見し、ノーベル賞を受賞した学者は誰か？", a: "ジョージ・スネル [cite: 319, 325]"},
+        {q: "ヒトのMHCを特に何というか？", a: "HLA [cite: 349]"},
+        {q: "特定の抗原に対する抗体産生能力を決定する遺伝子を何と呼んだか？", a: "免疫応答遺伝子 (Ir genes) [cite: 328, 329]"},
+        {q: "ヒトのMHC遺伝子座は第何染色体に存在するか？", a: "第6染色体 [cite: 358]"},
+        {q: "MHC遺伝子の最大の特徴である、DNA配列の個体差が激しい性質を何というか？", a: "多型性 [cite: 424, 425]"},
+        {q: "MHCクラスI遺伝子座にある主な3つの遺伝子は何か？", a: "HLA-A, B, C [cite: 353, 428]"},
+        {q: "MHCクラスII遺伝子座にある主な3つの遺伝子は何か？", a: "HLA-DP, DQ, DR [cite: 351, 429]"},
+        {q: "1本の染色体上で近接して存在するHLA遺伝子の組み合わせを何というか？", a: "ハプロタイプ [cite: 440]"},
+        {q: "MHCクラスI分子を構成する多型鎖以外のタンパク質は何か？", a: "β2-ミクログロブリン [cite: 505]"},
+        {q: "MHCクラスII分子を構成する2本の鎖は何か？", a: "α鎖、β鎖 [cite: 506]"},
+        {q: "MHC分子において、ペプチドが結合する部分を何というか？", a: "ペプチド結合溝 [cite: 507, 510]"},
+        {q: "CD8陽性T細胞は、どのMHC分子に提示された抗原を認識するか？", a: "MHCクラスI分子 [cite: 509, 556]"},
+        {q: "CD4陽性T細胞は、どのMHC分子に提示された抗原を認識するか？", a: "MHCクラスII分子 [cite: 509, 572]"},
+        {q: "抗原をMHCに結合できる形に分解する過程を何というか？", a: "抗原プロセシング [cite: 547]"},
+        {q: "細胞質タンパク質を分解する巨大な酵素複合体は何か？", a: "プロテアソーム [cite: 549, 560]"},
+        {q: "分解されたペプチドを小胞体 (ER) へ輸送する分子は何か？", a: "TAP [cite: 549, 555]"},
+        {q: "MHCクラスII経路において、未成熟なMHCに結合している鎖は何か？", a: "インバリアント鎖 [cite: 568, 573]"},
+        {q: "移植する臓器や組織のことを何というか？", a: "移植片 (graft) [cite: 578]"},
+        {q: "移植片を提供する個体を何というか？", a: "ドナー [cite: 579]"},
+        {q: "移植片を受け取る個体を何というか？", a: "レシピエント (宿主) [cite: 579]"},
+        {q: "自らの体の一部を他の場所に移植することを何というか？", a: "自家移植 [cite: 611]"},
+        {q: "遺伝的に同一の個体間（一卵性双生児など）での移植を何というか？", a: "同系移植 [cite: 611]"},
+        {q: "同種で遺伝的に異なる個体間での移植を何というか？", a: "アロ(同種)移植 [cite: 612]"},
+        {q: "異なる種の間（ブタからヒトなど）での移植を何というか？", a: "ゼノ(異種)移植 [cite: 612]"},
+        {q: "移植片拒絶が免疫記憶を持つことを示した学者は誰か？", a: "ピーター・メダワー [cite: 609]"},
+        {q: "ドナーのMHC分子をレシピエントのT細胞がそのまま認識する経路を何というか？", a: "直接認識 [cite: 653, 704]"},
+        {q: "ドナーのMHCを自己の抗原提示細胞が処理して提示する経路を何というか？", a: "間接認識 [cite: 685]"},
+        {q: "移植直後（数分〜数時間）に起こる激しい拒絶反応を何というか？", a: "超急性拒絶 [cite: 722, 724]"},
+        {q: "超急性拒絶の主な原因は何か？", a: "ドナー血管内皮に対する抗体と補体の活性化 [cite: 722, 724]"},
+        {q: "移植後数日〜数週間で起こる拒絶反応を何というか？", a: "急性拒絶 [cite: 722, 724]"},
+        {q: "急性拒絶の主なエフェクター細胞は何か？", a: "アロ反応性CTL、ヘルパーT細胞 [cite: 724]"},
+        {q: "液性免疫拒絶の指標として検出される補体断片は何か？", a: "C4d [cite: 722]"},
+        {q: "移植後数ヶ月〜数年で起こる拒絶反応を何というか？", a: "慢性拒絶 [cite: 722, 724]"},
+        {q: "慢性拒絶の組織学的な特徴は何か？", a: "血管平滑筋の増殖による動脈閉塞、繊維化 [cite: 724]"},
+        {q: "移植前に行う、ドナー細胞とレシピエント血清の反応検査を何というか？", a: "リンパ球交差適合試験 (クロスマッチ試験) [cite: 735]"},
+        {q: "シクロスポリンやタクロリムスが阻害する酵素は何か？", a: "カルシニューリン [cite: 738, 759]"},
+        {q: "カルシニューリン阻害薬が最終的に産生を抑えるサイトカインは何か？", a: "IL-2 [cite: 738, 758]"},
+        {q: "ラパマイシンが阻害する細胞内酵素は何か？", a: "mTOR [cite: 739, 756]"},
+        {q: "強力な抗炎症作用を持ち、移植でよく併用される薬は何か？", a: "副腎皮質ステロイド [cite: 744]"},
+        {q: "免疫抑制薬の副作用としてリスクが高まるものは何か？", a: "感染症、腫瘍 [cite: 746]"},
+        {q: "造血幹細胞移植において、ドナーのT細胞がレシピエントを攻撃することを何というか？", a: "移植片対宿主病 (GVHD) [cite: 779, 780]"},
+        {q: "移植された細胞が残存する腫瘍を攻撃する有利な効果を何というか？", a: "移植片対腫瘍効果 [cite: 773]"},
+        {q: "自己の体細胞から作られ、拒絶の心配がない多能性幹細胞は何か？", a: "iPS細胞 [cite: 784]"},
+        {q: "受精卵から作られる多能性幹細胞を何というか？", a: "ES細胞 [cite: 783]"},
+        {q: "nTregの発生場所はどこか？", a: "胸腺 [cite: 201]"},
+        {q: "Cbl-bは何を介してタンパク質を分解の標的にするか？", a: "モノユビキチン化 [cite: 86, 91]"},
+        {q: "HLA-A24は資料の家系図において、a、b、cどのハプロタイプに含まれるか？", a: "b [cite: 442, 456]"},
+        {q: "アロ抗原に対して交差反応を起こしうるT細胞の割合は全T細胞の約何%か？", a: "1〜10% [cite: 710]"},
+        {q: "ハイブリッド抵抗性において骨髄を拒絶する細胞は何か？", a: "NK細胞 [cite: 775, 778]"},
+        {q: "IPEX症候群で見られる症状の頭文字Pは何を指すか？", a: "多内分泌腺症 (polyendocrinopathy) [cite: 184]"},
+        {q: "MHCクラスII分子のβ2ドメインが結合するT細胞の共受容体は何か？", a: "CD4 [cite: 508, 509]"},
+        {q: "免疫抑制薬MMFの正式名称は何か？", a: "ミコフェノール酸モフェチル [cite: 741]"},
+        {q: "TCRがMHCに対して内在的に親和性を持っているという考え方を何というか？", a: "直接認識の分子基盤 [cite: 703, 706]"},
+        {q: "移植片が摘出から移植までに受けるダメージを軽減するために何を使うか？", a: "保護液 [cite: 721]"},
+        {q: "F1マウスは親系統の皮膚を拒絶するか？", a: "しない [cite: 642, 647]"},
+        {q: "親系統のマウスはF1マウスの皮膚を拒絶するか？", a: "する [cite: 645, 647]"},
+        {q: "PD-1の発現は何によって増加するか？", a: "慢性の抗原刺激 [cite: 176]"}
+    ];
+
+    let currentIdx = -1;
+
+    function nextQuestion() {
+        currentIdx = Math.floor(Math.random() * quizData.length);
+        document.getElementById('q-text').innerText = quizData[currentIdx].q;
+        document.getElementById('a-text').innerText = quizData[currentIdx].a;
+        document.getElementById('a-text').style.display = 'none';
+        document.getElementById('btn-show').style.display = 'block';
+        document.getElementById('counter').innerText = `全${quizData.length}問中、ランダムに出題中`;
+    }
+
+    function showAnswer() {
+        if (currentIdx === -1) return;
+        document.getElementById('a-text').style.display = 'block';
+        document.getElementById('btn-show').style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
